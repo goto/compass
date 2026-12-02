@@ -137,6 +137,7 @@ func patchAssetData(a *Asset, data interface{}) {
 	}
 
 	patchReplaceableDataMapFields(a.Data, dataMap)
+	patchMergeDataLabels(a.Data, dataMap)
 
 	// Configure array merge behavior for data.columns
 	arrayMergeConfig := map[string]string{
@@ -146,8 +147,36 @@ func patchAssetData(a *Asset, data interface{}) {
 	a.Data = mergemap.Merge(a.Data, dataMap, arrayMergeConfig)
 }
 
+// patchMergeDataLabels deep-merges patch data.labels into dst so parent keys and
+// derived labels from different jobs can coexist (src wins on key conflicts).
+func patchMergeDataLabels(dst, patch map[string]interface{}) {
+	patchVal, ok := patch[dataFieldLabels]
+	if !ok {
+		return
+	}
+	delete(patch, dataFieldLabels)
+
+	if patchVal == nil || isEmptyStringMap(patchVal) {
+		dst[dataFieldLabels] = nil
+		return
+	}
+
+	patchMap, ok := patchVal.(map[string]interface{})
+	if !ok {
+		return
+	}
+
+	existing, existingOk := dst[dataFieldLabels].(map[string]interface{})
+	if !existingOk || existing == nil {
+		dst[dataFieldLabels] = deepCopyValue(patchMap)
+		return
+	}
+
+	dst[dataFieldLabels] = mergemap.Merge(existing, deepCopyMap(patchMap), nil)
+}
+
 func patchReplaceableDataMapFields(dst, patch map[string]interface{}) {
-	for _, key := range []string{dataFieldLabels, dataFieldPartitionDetail} {
+	for _, key := range []string{dataFieldPartitionDetail} {
 		val, ok := patch[key]
 		if !ok {
 			continue

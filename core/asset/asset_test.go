@@ -510,7 +510,7 @@ func TestAssetPatch(t *testing.T) {
 			},
 		},
 		{
-			description: "should replace data labels when patch has content",
+			description: "should merge data labels when patch has content",
 			asset: asset.Asset{
 				Data: map[string]interface{}{
 					"labels": map[string]interface{}{
@@ -522,15 +522,196 @@ func TestAssetPatch(t *testing.T) {
 			patchData: map[string]interface{}{
 				"data": map[string]interface{}{
 					"labels": map[string]interface{}{
-						"usage_tag": "none",
+						"usage_tag": "low",
 					},
 				},
 			},
 			expected: asset.Asset{
 				Data: map[string]interface{}{
 					"labels": map[string]interface{}{
-						"usage_tag": "none",
+						"category_table_tag": "business-critical",
+						"usage_tag":          "low",
 					},
+				},
+			},
+		},
+		{
+			description: "should merge data labels derived without removing parent keys",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"labels": map[string]interface{}{
+						"category_table_tag": "business-critical",
+						"usage_tag":          "low",
+					},
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"labels": map[string]interface{}{
+						"derived": map[string]interface{}{
+							"is_optimus_job_enabled": true,
+						},
+					},
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"labels": map[string]interface{}{
+						"category_table_tag": "business-critical",
+						"usage_tag":          "low",
+						"derived": map[string]interface{}{
+							"is_optimus_job_enabled": true,
+						},
+					},
+				},
+			},
+		},
+		{
+			description: "should merge data labels derived with existing derived keys",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"labels": map[string]interface{}{
+						"category_table_tag": "business-critical",
+						"derived": map[string]interface{}{
+							"existing_derived": "keep",
+						},
+					},
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"labels": map[string]interface{}{
+						"derived": map[string]interface{}{
+							"is_optimus_job_enabled": true,
+						},
+					},
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"labels": map[string]interface{}{
+						"category_table_tag": "business-critical",
+						"derived": map[string]interface{}{
+							"existing_derived":       "keep",
+							"is_optimus_job_enabled": true,
+						},
+					},
+				},
+			},
+		},
+		{
+			description: "should set data labels when asset has no existing labels map",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"foo": "bar",
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"labels": map[string]interface{}{
+						"usage_tag": "low",
+					},
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"foo": "bar",
+					"labels": map[string]interface{}{
+						"usage_tag": "low",
+					},
+				},
+			},
+		},
+		{
+			description: "should set data partition_detail to null when patch value is null",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key": "old",
+					},
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"partition_detail": nil,
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": nil,
+				},
+			},
+		},
+		{
+			description: "should set data partition_detail to null when patch value is empty map",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key": "old",
+					},
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"partition_detail": map[string]interface{}{},
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": nil,
+				},
+			},
+		},
+		{
+			description: "should replace data partition_detail when patch has content",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key":  "old",
+						"year": 2020,
+					},
+					"foo": "bar",
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key":  "new",
+						"year": 2026,
+					},
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key":  "new",
+						"year": 2026,
+					},
+					"foo": "bar",
+				},
+			},
+		},
+		{
+			description: "should ignore data partition_detail when key is omitted from patch",
+			asset: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key": "keep",
+					},
+					"foo": "bar",
+				},
+			},
+			patchData: map[string]interface{}{
+				"data": map[string]interface{}{
+					"foo": "baz",
+				},
+			},
+			expected: asset.Asset{
+				Data: map[string]interface{}{
+					"partition_detail": map[string]interface{}{
+						"key": "keep",
+					},
+					"foo": "baz",
 				},
 			},
 		},
